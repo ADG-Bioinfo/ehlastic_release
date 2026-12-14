@@ -1,0 +1,1 @@
+https://github.com/ANHIG/IMGTHLA/tree/Latest/fasta
