@@ -23,6 +23,8 @@ needs_released_data = pytest.mark.skipif(
 
 
 def peptides():
+    """The unique 9-mers of the Jurkat_3D12 sheet of Max_Tested_Peptides_CellReports.xlsx,
+    as notebook/example_ehlastic_predict.ipynb selects them."""
     return DATA.joinpath("jurkat_9mers.txt").read_text().split()
 
 
