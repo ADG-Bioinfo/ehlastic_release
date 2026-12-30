@@ -218,3 +218,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Superpowers scratch
+.superpowers/
+
+# Claude Code
+CLAUDE.md
+.claude/
