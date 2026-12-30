@@ -44,8 +44,10 @@ ILGPPPPSF
 Then run:
 
 ```bash
-ehlastic peptides.txt
+ehlastic peptides.txt predictions.csv
 ```
+
+`predictions.csv` then holds:
 
 ```csv
 Sequence,HLA_E_Binding_Probability,Is_Bound_to_HLA_E
@@ -54,25 +56,19 @@ VMAPRTLLL,1.0000,True
 ILGPPPPSF,0.9929,True
 ```
 
-Output goes to standard output, so it composes in a pipeline:
+### Arguments and options
 
-```bash
-cut -f2 search_results.tsv | ehlastic - > predictions.csv
-```
-
-### Options
-
-| Option | Meaning |
+| Argument | Meaning |
 |---|---|
-| `INPUT` | Peptide list, one per line. `-` reads standard input. |
-| `-o, --output FILE` | Write the CSV to a file instead of standard output. |
+| `INPUT` | Peptide list, one per line. |
+| `OUTPUT` | Path for the CSV. The command writes no predictions to the terminal. |
 | `--threshold FLOAT` | Probability above which a peptide is a binder. Default `0.98`, the published cut-off. |
 | `--version` | Print the version. |
 
 ### Peptides the model cannot score
 
 EHLAstic scores 9-mers of the 20 standard amino acids. Any other peptide is
-kept in the output with empty values, and `ehlastic` writes a summary to
+kept in the output with empty values, and `ehlastic` reports the count on
 standard error:
 
 ```csv
@@ -84,8 +80,8 @@ VMAPRTLLX,,
 
 The output always has one row per input peptide, in input order, duplicates
 included, so you can paste a column back next to your own table. Blank lines
-are skipped. If your file has a column header, it becomes an empty row:
-delete the header line to drop it.
+are skipped. A column header becomes an empty row: delete it from the input
+to drop it.
 
 ## Use it from Python
 
@@ -145,10 +141,10 @@ pip install '.[test]'
 pytest
 ```
 
-With the `notebook` extra and `data/` present, the suite also checks that the
-packaged coefficients reproduce the released scikit-learn model exactly, and
-that the command still returns the manuscript's 13 HLA-E binders among the 42
-tested Jurkat 9-mers.
+The suite checks that the command still returns the manuscript's 13 HLA-E
+binders among the 42 tested Jurkat 9-mers. With the `notebook` extra and
+`data/` present, it also checks that the packaged coefficients reproduce the
+released scikit-learn model exactly.
 
 ## How the model is packaged
 

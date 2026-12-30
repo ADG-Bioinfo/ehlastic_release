@@ -39,7 +39,8 @@ jobs:
         run: |
           cd "$(mktemp -d)"
           printf 'VMAPRTLLL\nVMAPRTLL\n' > peptides.txt
-          ehlastic peptides.txt | tee out.csv
+          ehlastic peptides.txt out.csv
+          cat out.csv
           grep -q '^VMAPRTLLL,1.0000,True$' out.csv
           grep -q '^VMAPRTLL,,$' out.csv
       - name: The sdist must not carry data/ or a virtualenv
@@ -60,4 +61,4 @@ jobs:
       # equivalence test cannot quietly stop running.
       - run: pytest -v -rs --strict-markers
       - name: Confirm the equivalence test ran
-        run: pytest tests/test_equivalence.py::test_matches_scikit_learn -v | grep -q PASSED
+        run: pytest tests/test_ehlastic.py::test_packaged_coefficients_reproduce_the_released_model -v | grep -q PASSED
