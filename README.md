@@ -1,104 +1,156 @@
 [![DOI](https://zenodo.org/badge/1378733934.svg)](https://doi.org/10.5281/zenodo.22974488)
 
-# EHLAstic Release
+# EHLAstic
 
-This repository contains the release package for the EHLAstic HLA-E analysis notebooks and figure-generation workflow.
+EHLAstic predicts whether a peptide binds HLA-E. It takes 9-mer peptide
+sequences and returns a binding probability and a binder call.
 
-The `notebook/` directory currently contains four primary notebooks:
+This repository holds two things:
+
+1. The `ehlastic` command, for running predictions on your own peptides.
+2. The notebooks that reproduce the manuscript figures.
+
+## Install the command
+
+With `pip`:
+
+```bash
+pip install .
+```
+
+With `uv`:
+
+```bash
+uv sync
+```
+
+Python 3.10 or later. The command depends on `numpy` and `click` only, so it
+installs into an existing analysis environment without pinning it.
+
+## Use the command
+
+Write one peptide per line:
+
+```text
+RFPPTPPLF
+VMAPRTLLL
+ILGPPPPSF
+```
+
+Then run:
+
+```bash
+ehlastic peptides.txt
+```
+
+```csv
+Sequence,HLA_E_Binding_Probability,Is_Bound_to_HLA_E
+RFPPTPPLF,0.9993,True
+VMAPRTLLL,1.0000,True
+ILGPPPPSF,0.9929,True
+```
+
+Output goes to standard output, so it composes in a pipeline:
+
+```bash
+cut -f2 search_results.tsv | ehlastic - > predictions.csv
+```
+
+### Options
+
+| Option | Meaning |
+|---|---|
+| `INPUT` | Peptide list, one per line. `-` reads standard input. |
+| `-o, --output FILE` | Write the CSV to a file instead of standard output. |
+| `--threshold FLOAT` | Probability above which a peptide is a binder. Default `0.98`, the published cut-off. |
+| `--version` | Print the version. |
+
+### Peptides the model cannot score
+
+EHLAstic scores 9-mers of the 20 standard amino acids. Any other peptide is
+kept in the output with empty values, and `ehlastic` writes a summary to
+standard error:
+
+```csv
+Sequence,HLA_E_Binding_Probability,Is_Bound_to_HLA_E
+VMAPRTLLL,1.0000,True
+VMAPRTLL,,
+VMAPRTLLX,,
+```
+
+The output always has one row per input peptide, in input order, duplicates
+included, so you can paste a column back next to your own table. Blank lines
+are skipped. If your file has a column header, it becomes an empty row:
+delete the header line to drop it.
+
+## Use it from Python
+
+```python
+from ehlastic import predict
+
+for sequence, probability, is_binder in predict(["VMAPRTLLL", "VMAPRTLL"]):
+    print(sequence, probability, is_binder)
+```
+
+`predict` returns full-precision probabilities, and `None` for a peptide it
+cannot score. It takes `threshold=` if you want a cut-off other than 0.98.
+
+## Reproduce the manuscript figures
+
+The figure notebooks need more dependencies and the `data/` directory.
+
+```bash
+pip install '.[notebook]'
+```
+
+or
+
+```bash
+uv sync --extra notebook
+```
+
+Then start JupyterLab and run the notebooks in `notebook/`:
 
 - `fig_model.ipynb`
 - `fig_jurkat.ipynb`
 - `fig_location.ipynb`
 - `fig_aml_all_pbmc.ipynb`
 
-Generated figures are written under `figure/`, and the required input datasets are expected under `data/`.
+Figures are written to `figure/`.
 
-The `data/` directory is not intended as a public redistribution bundle and will be made available upon request.
+`notebook/example_ehlastic_predict.ipynb` shows the original prediction code
+that the `ehlastic` command replaces.
 
-## Requirements
+The `data/` directory is not intended as a public redistribution bundle and
+will be made available upon request. The command itself does not need it: the
+model coefficients ship inside the package.
 
-- Windows PowerShell or another shell capable of activating a Python virtual environment
-- Python `>=3.11,<3.12`
-- `uv` for environment management and dependency installation
+### Windows PowerShell
 
-## Python Dependencies
-
-The project metadata in `pyproject.toml` is the source of truth. The notebook environment depends on:
-
-- `numpy==1.26.3`
-- `pandas==2.1.4`
-- `scikit-learn==1.3.2`
-- `openpyxl>=3.1.5`
-- `matplotlib>=3.10.7`
-- `seaborn>=0.13.2`
-- `jupyterlab>=4.5.0`
-
-## Setup with `uv`
-
-The recommended setup is a local `.venv` managed by `uv`.
-
-### 1. Install `uv`
-
-If `uv` is not already installed, install it in PowerShell:
-
-```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-After installation, restart the shell so the `uv` command is available.
-
-### 2. Create the virtual environment
-
-From the repository root:
-
-```powershell
-cd D:\Projects\ehlastic_release
-uv venv --python 3.11 .venv
-```
-
-### 3. Activate the virtual environment
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-If PowerShell blocks activation, run:
+If PowerShell blocks virtual environment activation:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.\.venv\Scripts\Activate.ps1
 ```
 
-and then activate `.venv` again.
+## Tests
 
-### 4. Install the project dependencies
-
-```powershell
-uv sync
+```bash
+pip install '.[test]'
+pytest
 ```
 
-This installs the dependencies declared in `pyproject.toml` into `.venv`.
+With the `notebook` extra and `data/` present, the suite also checks that the
+packaged coefficients reproduce the released scikit-learn model exactly, and
+that the command still returns the manuscript's 13 HLA-E binders among the 42
+tested Jurkat 9-mers.
 
-## Launch JupyterLab
+## How the model is packaged
 
-With the environment active, start JupyterLab from the repository root:
-
-```powershell
-uv run jupyter lab
-```
-
-Then open any of the notebooks in `notebook/` and run the cells sequentially.
-
-## Repository Layout
-
-- `notebook/`: notebook workflows for model, Jurkat, peptide-location, and AML/ALL/PBMC figures
-- `data/`: required input data, including `IEDB`, `IMGT_HLA`, `Max_Gerry`, `Protein_Database`, and location tables
-- `figure/`: rendered figure outputs grouped by figure panel
-
-## Notes
-
-- Several notebooks hardcode `project_dir` and derive paths relative to `D:/Projects/ehlastic_release`. Update that variable to the project root directory.
-
-- The notebooks assume the repository is fully populated with the provided `data/` subdirectories; they are not standalone examples with synthetic input.
-
-- The `data/` contents will be made available upon request.
-
+The released model, `data/EHLAstic_Coefs/ehlastic_final.joblib`, is two
+ensembles of 15 logistic regressions. Logistic regression keeps only
+coefficients and intercepts, so `scripts/export_coefficients.py` extracts them
+once into `src/ehlastic/data/ehlastic_coefs.npz`, which the package scores with
+numpy. The package therefore needs neither a pickle nor scikit-learn, and the
+archive records the SHA-256 of the joblib it came from.
