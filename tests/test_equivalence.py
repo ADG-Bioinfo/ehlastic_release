@@ -15,6 +15,9 @@ from ehlastic.model import load_coefficients
 DATA = Path(__file__).parent / "data"
 REPO = Path(__file__).resolve().parents[1]
 JOBLIB = REPO / "data" / "EHLAstic_Coefs" / "ehlastic_final.joblib"
+BLOSUM = (
+    REPO / "data" / "ProteinAlignment-GapPenaltyTraceback-BLOSUM62Matrix" / "BLOSUM62.txt"
+)
 
 needs_released_data = pytest.mark.skipif(
     not JOBLIB.exists(), reason="data/ is not present in this checkout"
@@ -58,3 +61,36 @@ def test_matches_scikit_learn():
 def test_packaged_coefficients_came_from_the_released_joblib():
     expected = hashlib.sha256(JOBLIB.read_bytes()).hexdigest()
     assert load_coefficients().source_sha256 == expected
+
+
+@needs_released_data
+def test_packaged_blosum_matches_the_source_matrix():
+    """The encoding half of the pipeline, which the sklearn test cannot see.
+
+    test_matches_scikit_learn feeds one feature matrix to both paths, so a
+    permuted residue order in the npz would pass it. BLOSUM62 files from other
+    sources use a different residue order; a regenerated npz must not silently
+    adopt one.
+    """
+    coefficients = load_coefficients()
+    with BLOSUM.open(newline="") as handle:
+        rows = list(csv.reader(handle))
+
+    assert list(coefficients.residues) == rows[0][1:]
+    expected = np.array([[float(v) for v in row[1:]] for row in rows[1:]], dtype=np.float64)
+    assert np.array_equal(coefficients.blosum, expected)
+
+
+@needs_released_data
+def test_encoding_matches_the_notebook_idiom():
+    """Reproduce the notebook's own embed_peptide on the released matrix."""
+    pd = pytest.importorskip("pandas")
+
+    factor_matrix = pd.read_csv(BLOSUM).set_index("amino.acid")
+    expected = np.array(
+        [np.concatenate([factor_matrix.loc[residue].to_numpy() for residue in peptide])
+         for peptide in peptides()],
+        dtype=np.float64,
+    )
+    coefficients = load_coefficients()
+    assert np.array_equal(encode(peptides(), coefficients.blosum, coefficients.residues), expected)

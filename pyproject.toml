@@ -33,3 +33,14 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ehlastic"]
+
+# Without an explicit list the sdist sweeps in developer virtualenvs and the
+# whole data/ directory, which is not for redistribution.
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/ehlastic",
+    "tests",
+    "scripts",
+    "README.md",
+    "pyproject.toml",
+]

@@ -17,8 +17,28 @@ HEADER_TOKENS = {"sequence", "peptide", "peptides"}
 
 
 def read_peptides(handle: TextIO) -> list[str]:
-    """Read one peptide per line, skipping lines that are blank."""
-    return [peptide for peptide in (normalize(line) for line in handle) if peptide]
+    """Read one peptide per line, skipping lines that are blank.
+
+    Raises :class:`click.UsageError` if the file is not UTF-8 text. A peptide
+    list exported as UTF-16 would otherwise either crash with a decoder
+    traceback or, without a byte order mark, decode into sequences full of NUL
+    characters that score as NA with no explanation.
+    """
+    try:
+        lines = handle.readlines()
+    except UnicodeDecodeError as error:
+        raise click.UsageError(
+            f"{handle.name}: not UTF-8 text ({error.reason}). "
+            "Save the peptide list as plain UTF-8 or ASCII."
+        ) from error
+
+    peptides = [peptide for peptide in (normalize(line) for line in lines) if peptide]
+    if any("\x00" in peptide for peptide in peptides):
+        raise click.UsageError(
+            f"{handle.name}: contains NUL bytes, so it is probably UTF-16 or binary. "
+            "Save the peptide list as plain UTF-8 or ASCII."
+        )
+    return peptides
 
 
 def _na_summary(peptides, probabilities) -> str | None:
@@ -40,12 +60,12 @@ def _na_summary(peptides, probabilities) -> str | None:
         f"{total} of {len(peptides)} peptides were not scored "
         f"({wrong_length} not {PEPTIDE_LENGTH} residues long, "
         f"{bad_residue} with a non-standard residue); "
-        "they are in the output with empty values."
+        "they are in the output with empty values, one row per non-blank input line."
     )
     if peptides and probabilities[0] is None and peptides[0].lower() in HEADER_TOKENS:
         message += (
             f" The first line, {peptides[0]!r}, looks like a column header. "
-            "ehlastic kept it as a row so the output has one row per input line; "
+            "ehlastic kept it as a row so the output has one row per non-blank input line; "
             "delete it from the input to drop it."
         )
     return message
@@ -56,7 +76,7 @@ def _na_summary(peptides, probabilities) -> str | None:
 @click.option(
     "-o",
     "--output",
-    type=click.File("w", encoding="utf-8"),
+    type=click.File("w", encoding="utf-8", lazy=False),
     default="-",
     help="Write the CSV here instead of standard output.",
 )

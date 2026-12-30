@@ -82,3 +82,28 @@ def test_no_argument_exits_2():
 def test_version():
     r = run(["--version"])
     assert r.exit_code == 0 and "1.0.0" in r.stdout
+
+
+def test_non_utf8_input_exits_2(tmp_path):
+    p = tmp_path / "latin1.txt"
+    p.write_bytes("KLGGALQAK\nCAFÉPEPTI\n".encode("latin-1"))
+    r = run([str(p)])
+    assert r.exit_code == 2
+
+
+def test_utf16_input_exits_2_instead_of_emitting_nul_bytes(tmp_path):
+    p = tmp_path / "utf16.txt"
+    p.write_bytes("KLGGALQAK\nAAAAAAAAA\n".encode("utf-16-le"))
+    r = run([str(p)])
+    assert r.exit_code == 2
+    assert "\x00" not in r.stdout
+
+
+def test_unwritable_output_target_exits_2(tmp_path):
+    r = run(["-", "-o", str(tmp_path / "missing" / "out.csv")], "KLGGALQAK\n")
+    assert r.exit_code == 2
+
+
+def test_na_summary_says_non_blank_lines():
+    r = run(["-"], "KLGGALQAK\n\nKLGGALQA\n")
+    assert "non-blank" in r.stderr

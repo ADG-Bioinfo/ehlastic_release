@@ -65,20 +65,22 @@ def score(
     coefficients: Coefficients | None = None,
     chunk_size: int = CHUNK_SIZE,
 ) -> list[float | None]:
-    """Score already-normalized peptides.
+    """Score peptides.
 
     Returns one entry per peptide, in order, at full precision. A peptide the
-    model cannot score gets ``None`` rather than a number.
+    model cannot score gets ``None`` rather than a number. Peptides are
+    normalized first, so a lowercase list does not score as all-NA.
     """
     if coefficients is None:
         coefficients = load_coefficients()
 
-    results: list[float | None] = [None] * len(peptides)
-    scorable = [index for index, peptide in enumerate(peptides) if is_scorable(peptide)]
+    normalized = [normalize(peptide) for peptide in peptides]
+    results: list[float | None] = [None] * len(normalized)
+    scorable = [index for index, peptide in enumerate(normalized) if is_scorable(peptide)]
 
     for start in range(0, len(scorable), chunk_size):
         batch = scorable[start : start + chunk_size]
-        features = encode([peptides[index] for index in batch], coefficients.blosum, coefficients.residues)
+        features = encode([normalized[index] for index in batch], coefficients.blosum, coefficients.residues)
         probabilities = np.maximum(
             _ensemble_mean(features, coefficients.l1_coef, coefficients.l1_intercept),
             _ensemble_mean(features, coefficients.l2_coef, coefficients.l2_intercept),

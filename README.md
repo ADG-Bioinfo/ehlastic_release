@@ -24,6 +24,10 @@ With `uv`:
 uv sync
 ```
 
+`uv sync` installs the command inside `.venv`, so call it with `uv run
+ehlastic ...` or activate the environment first. The `pip` route puts
+`ehlastic` on your `PATH` directly.
+
 Python 3.10 or later. The command depends on `numpy` and `click` only, so it
 installs into an existing analysis environment without pinning it.
 

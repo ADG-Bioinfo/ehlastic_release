@@ -44,8 +44,23 @@ def test_chunking_does_not_change_results():
     assert score(peptides, chunk_size=4) == score(peptides, chunk_size=CHUNK_SIZE)
 
 
-def test_chunk_boundary():
-    peptides = ["KLGGALQAK"] * (CHUNK_SIZE + 1)
-    out = score(peptides)
-    assert len(out) == CHUNK_SIZE + 1
-    assert len(set(out)) == 1
+@pytest.mark.parametrize("size", [CHUNK_SIZE, CHUNK_SIZE + 1])
+def test_chunk_boundary_matches_a_single_pass(size):
+    # Distinct peptides, with unscorable rows on both sides of the split, so a
+    # wrong index mapping cannot hide behind identical values.
+    cycle = ["KLGGALQAK", "AAAAAAAAA", "VMAPRTLLL", "RFPPTPPLF"]
+    peptides = [cycle[i % len(cycle)] for i in range(size)]
+    for index in (0, CHUNK_SIZE - 1, CHUNK_SIZE % size, size - 1):
+        peptides[index] = "KLGGALQAX"
+
+    chunked = score(peptides)
+    single_pass = score(peptides, chunk_size=size + 10)
+
+    assert chunked == single_pass
+    assert len(chunked) == size
+    assert chunked.count(None) == len({0, CHUNK_SIZE - 1, CHUNK_SIZE % size, size - 1})
+    assert len({p for p in chunked if p is not None}) == len(set(cycle))
+
+
+def test_score_normalizes_so_a_lowercase_list_is_not_silently_na():
+    assert score(["klggalqak"])[0] == score(["KLGGALQAK"])[0] is not None
